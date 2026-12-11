@@ -1,0 +1,45 @@
+{
+  "manifest_version": 3,
+  "name": "UR 代理切换器",
+  "version": "1.0.0",
+  "description": "一键切换 Chrome 走哪个住宅代理出口。3 账号并行抽卡、自动建号、自动测延迟与下载速度，不达标自动换；重启自动接回上次节点，可开家宽模式只抽住宅宽带；抽卡中再点圆钮即可取消，阈值可自定义；首次点连接自动建 3 个账号，首页可直接切家宽模式。",
+  "minimum_chrome_version": "108",
+  "permissions": [
+    "proxy",
+    "storage",
+    "webRequest",
+    "webRequestAuthProvider",
+    "alarms",
+    "notifications"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "UR 代理切换器",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+U"
+      },
+      "description": "打开代理切换器"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

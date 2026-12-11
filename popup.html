@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>UR 代理切换器</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+
+  <header class="top">
+    <div class="brand">
+      <span class="logo"></span>
+      <span class="brand-name">UR Proxy</span>
+    </div>
+    <div class="acts">
+      <button id="btnPickCC" class="chip" title="选择地区">地区</button>
+      <button id="btnAccount" class="chip" title="设置">设置</button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <!-- 中央一键连接圆钮 -->
+    <button id="btnOrb" class="orb" data-state="idle" title="一键连接 / 断开 / 取消">
+      <span class="orb-glow"></span>
+      <span class="orb-track"></span>
+      <span class="orb-arc"></span>
+      <span class="orb-core">
+        <svg class="orb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3.2v8.6"/>
+          <path d="M6.7 6.6a7.6 7.6 0 1 0 10.6 0"/>
+        </svg>
+        <span class="orb-label" id="orbLabel">连接</span>
+        <span class="orb-cancel">点此取消</span>
+      </span>
+    </button>
+
+    <!-- 精确状态 -->
+    <div class="headline">
+      <span class="ccbox" id="stFlag">--</span>
+      <span class="ip" id="stIp" title="点击复制出口 IP">未连接</span>
+      <span class="tag-home hidden" id="stHome">家宽</span>
+    </div>
+    <div class="subline" id="stSub">点圆钮，3 个账号并行抽卡</div>
+    <button id="watchBar" class="watchbar hidden" type="button" title="点击立即复核当前出口 IP">
+      <i class="wdot"></i>
+      <span id="watchText">出口实时监控中…</span>
+    </button>
+
+    <div class="metrics">
+      <div class="metric">
+        <span class="k">延迟</span>
+        <b id="mLat">--</b>
+      </div>
+      <div class="vsep"></div>
+      <div class="metric">
+        <span class="k">下载</span>
+        <b id="mSpd">--</b>
+      </div>
+      <div class="vsep"></div>
+      <div class="metric">
+        <span class="k">城市</span>
+        <b id="mGeo">--</b>
+      </div>
+    </div>
+
+    <!-- 3 账号并行状态 -->
+    <div class="slots" id="slots"></div>
+  </main>
+
+  <div class="toolbar">
+    <div class="toolrow">
+      <button id="btnDrawMode" class="speedbtn drawmode" type="button" title="切换抽卡模式：平抽 / 优选（find-providers2）">
+        <span class="speed-ico">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="7.5"/>
+            <circle cx="12" cy="12" r="2.6"/>
+            <path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5"/>
+          </svg>
+        </span>
+        <b id="drawModeLabel">平抽</b>
+      </button>
+      <button id="btnAgain" class="again" title="重新抽一个节点">
+        <span class="again-ico">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1"/>
+            <path d="M20.5 4.2v5.6h-5.6"/>
+          </svg>
+        </span>
+        <span class="again-txt">
+          <b id="againTitle">换一个</b>
+          <i id="againSub">随机抽一个节点</i>
+        </span>
+      </button>
+      <button id="btnSpeed" class="speedbtn" title="实时测当前出口 IP、延迟、下载速度">
+        <span class="speed-ico">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 13.5 16.5 8"/>
+            <path d="M3.5 17a9 9 0 1 1 17 0"/>
+            <circle cx="12" cy="14" r="1.4" fill="currentColor" stroke="none"/>
+          </svg>
+        </span>
+        <b id="speedLabel">测速</b>
+      </button>
+      <button id="btnRelease" class="speedbtn release hidden" title="放行联网（真实 IP 将可被网站看到）">
+        <span class="speed-ico">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4.5" y="10.5" width="15" height="9.5" rx="2"/>
+            <path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/>
+          </svg>
+        </span>
+        <b>放行联网</b>
+      </button>
+    </div>
+  </div>
+
+  <!-- 首页快捷开关：断网保护 + 家宽模式 -->
+  <div class="quickrow">
+    <div class="qitem" title="代理意外断开或出口 IP 变化时自动断网，防真实 IP 泄露">
+      <span class="qk">断网保护</span>
+      <label class="qsw">
+        <input type="checkbox" id="optLeakQuick"><i class="sw"></i>
+      </label>
+    </div>
+    <span class="qsep"></span>
+    <div class="qitem" title="只抽住宅宽带，机房 IP 直接淘汰">
+      <span class="qk">家宽模式</span>
+      <label class="qsw">
+        <input type="checkbox" id="optHomeQuick"><i class="sw"></i>
+      </label>
+    </div>
+  </div>
+
+  <div class="ccrow" id="ccRow"></div>
+
+  <section class="section grow">
+    <div class="sec-head">
+      <span>最近连接</span>
+      <span class="accmini" id="accLabel"></span>
+    </div>
+    <ul id="history" class="history"></ul>
+    <div id="histEmpty" class="empty">还没有连接记录</div>
+  </section>
+
+  <!-- 地区选择 -->
+  <div id="modalCC" class="modal hidden">
+    <div class="sheet">
+      <div class="sheet-head">
+        <span class="sheet-title">选择地区</span>
+        <button class="round" data-close="modalCC">×</button>
+      </div>
+
+      <div class="sheet-body">
+        <div class="cc-searchwrap">
+          <svg class="cc-searchicon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>
+          <input id="ccSearch" type="search" placeholder="搜索国家名或代码">
+        </div>
+
+        <div class="cc-hotwrap">
+          <span class="cc-hotlabel">热门</span>
+          <div class="cc-hot" id="ccHot"></div>
+        </div>
+
+        <div class="cc-grid" id="ccGrid"></div>
+      </div>
+
+      <div class="sheet-foot">
+        <div class="cc-picked" id="ccPicked"></div>
+        <div class="foot-row">
+          <span class="hint" id="ccCount">已选 0 个</span>
+          <div>
+            <button id="btnCcAll" class="link">全选</button>
+            <button id="btnCcNone" class="link">清空</button>
+            <button id="btnCcSave" class="primary small">确定</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 账号与设置 -->
+  <div id="modalAcc" class="modal hidden">
+    <div class="sheet">
+      <div class="sheet-head">
+        <span class="sheet-title">设置</span>
+        <button class="round" data-close="modalAcc">×</button>
+      </div>
+
+      <div class="sheet-body">
+        <div class="group-head first"><span>账号</span></div>
+        <p class="hint" id="accHint"></p>
+        <div class="balrow">
+          <div class="bal-k">
+            <span>流量余额</span>
+            <em id="accPlan"></em>
+          </div>
+          <div class="bal-v">
+            <b id="accBalance">--</b>
+            <span id="accTotal"></span>
+          </div>
+        </div>
+        <div class="balbar"><i id="accBar"></i></div>
+        <div class="balnote" id="accNote"></div>
+        <ul id="accList" class="acc-list"></ul>
+        <div class="acc-actions">
+          <button id="btnCreateAcc" class="primary small">新建账号</button>
+          <button id="btnImportKey" class="sub small">导入 Key</button>
+        </div>
+        <div id="importBox" class="import-box hidden">
+          <input id="importKey" type="text" placeholder="urn_xxxxxxxx...">
+          <button id="btnDoImport" class="primary small">导入</button>
+        </div>
+
+        <div class="group">
+          <div class="group-head"><span>抽卡</span></div>
+          <label class="opt">
+            <span class="opt-k">代理断了自动换节点<span class="opt-d">节点失效时自动换新出口；若需严格锁死原 IP 请关闭此项</span></span>
+            <input type="checkbox" id="optAutoRecover"><i class="sw"></i>
+          </label>
+          <label class="opt">
+            <span class="opt-k">换不出来时自动建新账号</span>
+            <input type="checkbox" id="optAutoCreate"><i class="sw"></i>
+          </label>
+          <label class="opt">
+            <span class="opt-k">抽不到合格的自动继续抽<span class="opt-d">最多 5 分钟，期间持续并发抽</span></span>
+            <input type="checkbox" id="optAutoRetry"><i class="sw"></i>
+          </label>
+        </div>
+
+        <div class="group">
+          <div class="group-head"><span>出口</span></div>
+          <label class="opt">
+            <span class="opt-k">家宽模式<span class="opt-d">只抽住宅宽带，机房 IP 直接淘汰</span></span>
+            <input type="checkbox" id="optHomeMode"><i class="sw"></i>
+          </label>
+          <p class="hint" id="homeHint"></p>
+        </div>
+
+        <div class="group">
+          <div class="group-head"><span>启动</span></div>
+          <label class="opt">
+            <span class="opt-k">重启浏览器后自动接回上次节点</span>
+            <input type="checkbox" id="optAutoConnect"><i class="sw"></i>
+          </label>
+        </div>
+
+        <div class="group">
+          <div class="group-head"><span>安全</span></div>
+          <label class="opt">
+            <span class="opt-k">断网保护<span class="opt-d">代理意外断开就断网，防止真实 IP 泄露；静默重试失败后才生效</span></span>
+            <input type="checkbox" id="optLeakGuard"><i class="sw"></i>
+          </label>
+          <label class="opt">
+            <span class="opt-k">出口 IP 实时监控<span class="opt-d">发起网络请求时即时核验出口 IP，空闲时后台保底巡检</span></span>
+            <input type="checkbox" id="optExitWatch"><i class="sw"></i>
+          </label>
+          <p class="hint">开启后，若代理被别的扩展清掉或节点失效，会先静默自动重试一次；仍失败则断网。面板上可随时「放行联网」。</p>
+        </div>
+
+        <div class="group">
+          <div class="group-head">
+            <span id="tuneTitle">测速阈值</span>
+            <button id="btnTuneReset" class="link tiny">恢复默认</button>
+          </div>
+          <label class="field">
+            <span class="field-k">首连超时</span>
+            <span class="field-v">
+              <input id="numWarmup" type="number" min="2" max="60" step="1"><em>秒</em>
+            </span>
+          </label>
+          <label class="field">
+            <span class="field-k">下载超时</span>
+            <span class="field-v">
+              <input id="numDl" type="number" min="2" max="60" step="1"><em>秒</em>
+            </span>
+          </label>
+          <label class="field">
+            <span class="field-k">速度下限</span>
+            <span class="field-v">
+              <input id="numSpeed" type="number" min="50" max="20000" step="50"><em>KB/s</em>
+            </span>
+          </label>
+          <label class="field">
+            <span class="field-k">延迟上限</span>
+            <span class="field-v">
+              <input id="numLatency" type="number" min="200" max="20000" step="100"><em>ms</em>
+            </span>
+          </label>
+          <p class="hint">调宽阈值更容易抽到节点，但连上后可能偏慢。改完下一次抽卡生效。</p>
+        </div>
+
+        <p class="hint" id="recoverHint"></p>
+        <p class="hint">免费版每个账号限 1 个代理，抽新的会自动清掉旧的。建号被 429 说明当前出口额度用完了，先断开代理再试。</p>
+        <p class="hint verline">版本 <b id="verNo">--</b> · 改完扩展要在 chrome://extensions 点一次「重新加载」</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 确认弹窗（切换节点 / 打断抽卡） -->
+  <div id="modalAsk" class="modal hidden">
+    <div class="ask">
+      <div class="ask-title" id="askTitle">确认</div>
+      <div class="ask-msg" id="askMsg"></div>
+      <div class="ask-acts">
+        <button id="askNo" class="sub">取消</button>
+        <button id="askYes" class="primary">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
